@@ -4,7 +4,7 @@ An AI Business Research and Opportunity Intelligence platform. It finds legitima
 
 ## Status
 
-**Phase 1.** Data models, a local SQLite database, claim evaluation and financial analysis work offline. The five agents, model providers and research integrations are not built.
+**Phase 2, awaiting calibration.** Data models, a local SQLite database, claim evaluation, financial analysis and manual entry commands work offline. The rubric has not yet been checked against 10 real claims. The five agents, model providers and research integrations are not built.
 
 ## Principles
 
@@ -29,7 +29,7 @@ An AI Business Research and Opportunity Intelligence platform. It finds legitima
 
 ```
 AI-Business-Research/
-├── research_core/   models, evidence evaluation, finance, fictional samples
+├── research_core/   models, evidence evaluation, finance, calibration, commands, fictional samples
 ├── database/        SQLite schema and data access
 ├── tests/           pytest suite
 ├── agents/          one folder per agent (empty)
@@ -71,7 +71,27 @@ mypy                   # type check
 python -m research_core   # demo with FICTIONAL data, held in memory
 ```
 
-## Using it
+## Commands
+
+```powershell
+python -m research_core.cli opportunity add
+python -m research_core.cli source add
+python -m research_core.cli claim add
+python -m research_core.cli evidence add
+python -m research_core.cli review add
+python -m research_core.cli calibrate
+python -m research_core.cli scenario add --opportunity OPP --scenario base
+python -m research_core.cli scenario compare --opportunity OPP
+```
+
+- Each `add` asks for any value not given as an option. With `--no-input` it never asks. `add --help` lists the options.
+- `list` in place of `add` shows record IDs. The start of an ID is enough wherever one is needed.
+- Data goes to `database/data/research.db`. Put `--db FILE` before the command to use another file.
+- `review add` shows the claim but not the software's score, so your judgment stays independent. `calibrate` then compares the two.
+- Nothing is edited in place. Add a new review or scenario and the latest one is used.
+- Mark made-up test data with `--fictional` on `opportunity add` and `source add`. It never counts towards calibration.
+
+## Using it from Python
 
 ```python
 from datetime import UTC, datetime
@@ -99,7 +119,7 @@ Keep fictional data in its own database file, apart from real research.
 
 A claim that strong independent evidence conflicts with is marked disputed and capped at 30.
 
-The software relies on what you enter. It cannot tell whether an audit or filing is genuine, so check the document before recording its `method` and `relationship`. The point values are a first draft and have not been tested against real claims.
+The software relies on what you enter. It cannot tell whether an audit or filing is genuine, so check the document before recording its `method` and `relationship`. The point values are a first draft and have not been tested against real claims; `calibrate` does that once you have entered and reviewed some.
 
 Financial results are estimates from your inputs. Sales ramp linearly, tax applies only to profitable months, refunded sales keep their costs, and payment timing is ignored.
 

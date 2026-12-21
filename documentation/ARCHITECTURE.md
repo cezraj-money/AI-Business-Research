@@ -1,6 +1,6 @@
 # Architecture
 
-Design document. The data models, database, claim evaluation and finance calculations (sections 4 to 6) are implemented. The rest is planned.
+Design document. The data models, database, claim evaluation, finance calculations (sections 4 to 6) and manual entry commands are implemented. The rest is planned.
 
 ## 1. Overview
 
@@ -53,11 +53,11 @@ class Agent(Protocol):
 
 SQLite first, PostgreSQL if concurrency requires it. All access goes through one data layer.
 
-Tables: `opportunities`, `sources`, `claims`, `evidence`, `financial_estimates`, `confidence_scores`. See `database/schema.sql`. A `runs` table for agent activity is planned.
+Tables: `opportunities`, `sources`, `claims`, `evidence`, `financial_estimates`, `confidence_scores`, `human_reviews`. See `database/schema.sql` and `database/migrations/`. Older database files are upgraded when opened. A `runs` table for agent activity is planned.
 
 Rules:
 - Every claim has a source. Records will carry a run ID once agents exist.
-- Scores and financial estimates are added, never overwritten, so history stays visible.
+- Scores, human reviews and financial estimates are added, never overwritten, so history stays visible.
 - Sources past `expires_at` are refreshed or deleted. Deletion requests remove content and anything copied from it.
 
 ## 5. Detecting unsupported income claims
@@ -86,6 +86,8 @@ Each red flag subtracts points, with a floor of 0. Contradicting evidence is alw
 **Classifications:** `independently_verified`, `first_party_self_reported`, `third_party_reported`, `unsupported_marketing`, plus a `disputed` flag. Caps and penalties are defined in `research_core/evidence.py`.
 
 The score measures how well a claim is supported, not the chance that you will earn that amount. A high score needs evidence; a model's opinion does not count as evidence.
+
+**Calibration:** a person reviews each claim without seeing the software's score. `calibrate` compares the latest review of each claim with the rubric, scored as of the review date. The check passes when at least 10 real claims are reviewed and all agree on classification, disputed status and score (within 10 points). Fictional claims never count, and reviews older than the claim's newest evidence are left out. The command never changes the rubric.
 
 ## 6. Financial analysis
 

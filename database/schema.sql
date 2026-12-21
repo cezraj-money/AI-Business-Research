@@ -1,4 +1,4 @@
--- Schema version 1. Money is stored as TEXT to keep exact decimal values.
+-- Schema version 1, the baseline. Later versions are in migrations/. Money is stored as TEXT to keep exact decimal values.
 BEGIN;
 
 CREATE TABLE opportunities (

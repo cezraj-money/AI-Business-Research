@@ -10,16 +10,19 @@ Each phase ends with a check that must pass before the next one starts.
 - [x] Data models and SQLite database
 - [x] Claim evaluation and confidence scoring (moved up from Phase 2)
 - [x] Financial calculations (moved up from Phase 2)
-- [ ] Schema migrations, settings loader, agent base class, automated secret scanning
+- [x] Schema migrations (added in Phase 2)
+- [ ] Settings loader, agent base class, automated secret scanning
 
 **Done when:** a sample claim can be saved and traced to its source in a test, with no network access.
 
 ## Phase 2: Verification and finance first
-- [ ] Manual source entry
-- [ ] Calibrate the confidence rubric on real claims
-- [ ] Compare low, base and high scenarios side by side
+- [x] Manual source entry
+- [x] Tools to record human reviews and compare them with the rubric
+- [ ] Calibrate the confidence rubric on real claims (needs 10 hand-collected, reviewed claims)
+- [x] Compare low, base and high scenarios side by side
 
 **Done when:** 10 hand-collected claims score the way a human reviewer expects.
+`python -m research_core.cli calibrate` reports whether this has been met.
 
 These come before automated collection, because more data is not useful until it can be judged.
 

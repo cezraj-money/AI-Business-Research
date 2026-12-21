@@ -231,6 +231,18 @@ class FinancialEstimate(Record):
         return self
 
 
+class HumanReview(Record):
+    """What a person thinks a claim deserves, judged without seeing the software's score."""
+
+    claim_id: str
+    reviewer: Text
+    expected_classification: Classification
+    expected_disputed: bool = False
+    expected_score: Annotated[int, Field(ge=0, le=100)]
+    notes: Text | None = None
+    reviewed_at: UTCDateTime = Field(default_factory=utc_now)
+
+
 class ConfidenceScore(Record):
     claim_id: str
     rubric_version: Text
