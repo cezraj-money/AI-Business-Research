@@ -1,0 +1,47 @@
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+config/settings.json
+config/*.local.json
+secrets/
+*.pem
+*.key
+*credentials*.json
+*token*.json
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Data (may hold third-party content)
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+database/data/
+database/backups/
+
+# Generated output
+reports/*
+!reports/.gitkeep
+logs/
+*.log
+
+# Editors and operating systems
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,47 @@
+{
+  "environment": "development",
+  "safety": {
+    "allow_network": false,
+    "allow_paid_api_calls": false,
+    "require_human_approval": true,
+    "monthly_budget_usd": 0
+  },
+  "database": {
+    "engine": "sqlite",
+    "path": "database/data/research.db"
+  },
+  "models": {
+    "anthropic": {
+      "enabled": false,
+      "api_key_env": "ANTHROPIC_API_KEY",
+      "model": ""
+    },
+    "openai": {
+      "enabled": false,
+      "api_key_env": "OPENAI_API_KEY",
+      "model": ""
+    }
+  },
+  "integrations": {
+    "web_search": { "enabled": false, "api_key_env": "WEB_SEARCH_API_KEY" },
+    "youtube": { "enabled": false, "api_key_env": "YOUTUBE_API_KEY", "max_retention_days": 30 },
+    "reddit": {
+      "enabled": false,
+      "client_id_env": "REDDIT_CLIENT_ID",
+      "client_secret_env": "REDDIT_CLIENT_SECRET",
+      "commercial_access_approved": false
+    },
+    "tiktok": { "enabled": false, "access_method": "manual_only" }
+  },
+  "agents": {
+    "discovery": { "enabled": true },
+    "social_research": { "enabled": true },
+    "verification": { "enabled": true },
+    "financial_analysis": { "enabled": true },
+    "strategy": { "enabled": true }
+  },
+  "verification": {
+    "min_independent_sources": 2,
+    "min_confidence_to_recommend": 60
+  }
+}
