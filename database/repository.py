@@ -13,13 +13,16 @@ from research_core.models import (
     ConfidenceScore,
     EvidenceRecord,
     FinancialEstimate,
+    HumanReview,
     Record,
     ResearchSource,
     RevenueClaim,
 )
 
-SCHEMA_VERSION = 1
 SCHEMA_PATH = Path(__file__).with_name("schema.sql")
+# Each script upgrades the database to the version it is keyed by, in one transaction.
+MIGRATIONS = {2: SCHEMA_PATH.parent / "migrations" / "002_human_reviews.sql"}
+SCHEMA_VERSION = max(MIGRATIONS)
 
 TABLES: dict[type[Record], str] = {
     BusinessOpportunity: "opportunities",
@@ -28,6 +31,7 @@ TABLES: dict[type[Record], str] = {
     EvidenceRecord: "evidence",
     FinancialEstimate: "financial_estimates",
     ConfidenceScore: "confidence_scores",
+    HumanReview: "human_reviews",
 }
 JSON_COLUMNS = {"incentives", "assumptions", "components", "red_flags", "reasons"}
 
@@ -42,12 +46,11 @@ class Repository:
         self._db.row_factory = sqlite3.Row
         self._db.execute("PRAGMA foreign_keys = ON")
         self._db.execute("PRAGMA secure_delete = ON")
-        version = self._db.execute("PRAGMA user_version").fetchone()[0]
-        if version == 0:
-            self._db.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
-        elif version != SCHEMA_VERSION:
-            self._db.close()
-            raise RuntimeError(f"unsupported database schema version {version}")
+        try:
+            self._upgrade()
+        except BaseException:
+            self._db.close()  # rolls back a half-applied script
+            raise
 
     def __enter__(self) -> "Repository":
         return self
@@ -57,6 +60,16 @@ class Repository:
 
     def close(self) -> None:
         self._db.close()
+
+    def _upgrade(self) -> None:
+        version = self._db.execute("PRAGMA user_version").fetchone()[0]
+        if not 0 <= version <= SCHEMA_VERSION:
+            raise RuntimeError(f"unsupported database schema version {version}")
+        if version == 0:
+            self._db.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
+        for target, script in sorted(MIGRATIONS.items()):
+            if version < target:
+                self._db.executescript(script.read_text(encoding="utf-8"))
 
     @contextmanager
     def transaction(self) -> Iterator[None]:
@@ -88,6 +101,24 @@ class Repository:
             raise KeyError(f"no {model.__name__} with id {record_id!r}")
         return found[0]
 
+    def find(self, model: type[R], id_prefix: str) -> R:
+        """Look up a record by its ID, or by the start of it if only one record matches."""
+        rows = self._db.execute(
+            f"SELECT * FROM {TABLES[model]} WHERE substr(id, 1, length(?)) = ? ORDER BY rowid",
+            (id_prefix, id_prefix),
+        ).fetchall()
+        found = [self._load(model, row) for row in rows] if id_prefix else []
+        exact = [record for record in found if record.id == id_prefix]
+        if len(exact or found) != 1:
+            problem = "more than one" if found else "no"
+            raise KeyError(f"{problem} {model.__name__} with id {id_prefix!r}")
+        return (exact or found)[0]
+
+    def all(self, model: type[R]) -> list[R]:
+        """Oldest first."""
+        rows = self._db.execute(f"SELECT * FROM {TABLES[model]} ORDER BY rowid").fetchall()
+        return [self._load(model, row) for row in rows]
+
     def claims_for_opportunity(self, opportunity_id: str) -> list[RevenueClaim]:
         return self._select(RevenueClaim, "opportunity_id", opportunity_id)
 
@@ -102,13 +133,14 @@ class Repository:
         return self._select(ConfidenceScore, "claim_id", claim_id)
 
     def delete_source(self, source_id: str) -> None:
-        """Remove a source, what depends on it, and scores that relied on it."""
+        """Remove a source, what depends on it, and scores and reviews that relied on it."""
         with self.transaction():
-            self._db.execute(
-                "DELETE FROM confidence_scores WHERE claim_id IN "
-                "(SELECT claim_id FROM evidence WHERE source_id = ?)",
-                (source_id,),
-            )
+            for table in ("confidence_scores", "human_reviews"):
+                self._db.execute(
+                    f"DELETE FROM {table} WHERE claim_id IN "
+                    "(SELECT claim_id FROM evidence WHERE source_id = ?)",
+                    (source_id,),
+                )
             self._db.execute("DELETE FROM sources WHERE id = ?", (source_id,))
 
     def purge_expired_sources(self, now: datetime) -> int:

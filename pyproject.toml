@@ -15,7 +15,7 @@ dev = ["pytest>=8", "ruff", "mypy"]
 packages = ["research_core", "database"]
 
 [tool.setuptools.package-data]
-database = ["schema.sql"]
+database = ["schema.sql", "migrations/*.sql"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

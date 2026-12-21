@@ -5,8 +5,15 @@ from decimal import Decimal
 import pytest
 
 from database import Repository
+from database.repository import SCHEMA_PATH
 from research_core import samples
-from research_core.models import BusinessOpportunity, ResearchSource, RevenueClaim
+from research_core.models import (
+    BusinessOpportunity,
+    Classification,
+    HumanReview,
+    ResearchSource,
+    RevenueClaim,
+)
 from research_core.scoring import score_claim
 
 
@@ -92,3 +99,33 @@ def test_unknown_schema_version_is_refused(tmp_path):
     db.close()
     with pytest.raises(RuntimeError):
         Repository(path)
+
+
+def test_version_1_database_is_upgraded_and_keeps_its_data(tmp_path):
+    path = tmp_path / "old.db"
+    db = sqlite3.connect(path)
+    db.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
+    db.execute("INSERT INTO opportunities VALUES ('o', 't', 'd', 'c', 'candidate', 0, '')")
+    db.execute("UPDATE opportunities SET created_at = '2026-01-01T00:00:00Z'")
+    db.commit()
+    assert db.execute("PRAGMA user_version").fetchone()[0] == 1
+    db.close()
+    for _ in range(2):  # the second opening must not repeat the upgrade
+        with Repository(path) as repo:
+            assert repo.get(BusinessOpportunity, "o").title == "t"
+            assert repo.all(HumanReview) == []
+
+
+def test_reviews_are_append_only_and_go_with_deleted_evidence(repo):
+    repo.add(
+        HumanReview(
+            claim_id="fic-claim-verified",
+            reviewer="r",
+            expected_classification=Classification.INDEPENDENTLY_VERIFIED,
+            expected_score=80,
+        )
+    )
+    with pytest.raises(sqlite3.IntegrityError, match="append-only"):
+        repo._db.execute("UPDATE human_reviews SET expected_score = 1")
+    repo.delete_source("fic-src-auditor")
+    assert repo.all(HumanReview) == []
